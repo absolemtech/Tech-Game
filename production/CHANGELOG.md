@@ -1,5 +1,50 @@
 # Changelog — Aprende Computación
 
+## P4.3 (2026-08-22) — Infraestructura de audio/legal/release (NO release-ready)
+
+Sin cambio de versión ni economía. Objetivo: dejar todo lo automatizable listo para
+cuando lleguen los 6 audios reales — **no se inventó ni commiteó ningún `.ogg`**.
+
+### Gate de release de audio (nuevo)
+- `app/build.gradle.kts`: tarea `validateReleaseAudioAssets`, dependencia de
+  `assembleRelease`/`bundleRelease`. Falla si falta o está vacío cualquiera de
+  `music_loop.ogg`/`sfx_click.ogg`/`sfx_correct.ogg`/`sfx_error.ogg`/`sfx_chest.ogg`/
+  `sfx_levelup.ogg`, o si `LEGAL.md` sigue con `(pending)` en la tabla de audio para
+  cualquiera de ellos. `assembleDebug` NO depende de esta tarea (verificado con
+  `--dry-run`) — debug sigue tolerante a assets ausentes, por diseño.
+- Probado en las 3 rutas: sin audios → falla; con audios pero LEGAL pendiente → falla;
+  con ambos completos → pasa. Reversión limpia después de la prueba, sin dejar rastro.
+
+### `SoundManager` — auditado, no recodeado
+Ya soporta todo lo necesario: decodificación real (MediaPlayer/SoundPool), loop de
+música, volumen independiente música/SFX, pausa/reanudación por lifecycle, audio focus
+real (API26+/legacy), silencioso sin crash si falta un asset en debug. Cuando lleguen
+los archivos reales, solo hace falta soltarlos en `assets/audio/` y llenar la tabla de
+`LEGAL.md` — cero cambios de código.
+
+### `LEGAL.md`
+- Tabla de audio se mantiene con los 6 archivos en `(pending)` — refleja la realidad.
+- Auditoría de procedencia agregada: launcher icon (arte vectorial original, parte del
+  scaffold inicial de Google AI Studio, ver ADR-001), cero fuentes bundleadas (los 3
+  `FontChoice` usan las familias genéricas del sistema Android), cero logos/imágenes de
+  marca en todo el código (auditado explícitamente, sin hallazgos).
+- Sección "Required Before Public Release" ahora apunta a los textos ya redactados.
+
+### `PRIVACY-POLICY.md` (nuevo)
+Borrador público listo para publicar. Exactamente 2 placeholders (fecha de publicación,
+contacto) — decisión del usuario, no inventados.
+
+### Estado final de P4.3
+**Infraestructura implementada, P4.3 NO cerrada / NO release-ready.** Bloqueo real:
+faltan los 6 `.ogg` reales + su licencia/fuente/autor/atribución, que solo puede
+proveer el usuario. `validateReleaseAudioAssets` seguirá fallando (correctamente)
+hasta que lleguen.
+
+### Gate ejecutado
+`testDebugUnitTest` 208/208 · `lintDebug` 0 errores · `assembleDebug` OK ·
+`validateReleaseAudioAssets` falla como se espera (assets ausentes) · manifest sin
+`INTERNET` (solo `VIBRATE`) · `versionCode=6`/`versionName="1.7"` sin cambios.
+
 ## P4.2 (2026-08-22) — Estabilización: persistencia, racha, deuda de build, documentación
 
 Cinco sub-fases de estabilización, sin release ni cambio de versión (código sigue en

@@ -1,6 +1,6 @@
 # Roadmap — Aprende Computación
 
-*Actualizado: 2026-08-22 (P4.2 — estabilización: persistencia protegida, racha por calendario, deuda de build/toolchain, documentación — implementado y validado, tag `p4.2-stabilized`). Corto y priorizado sobre el estado real.*
+*Actualizado: 2026-08-22 (P4.3 — infraestructura de audio/legal/release implementada, NO release-ready: faltan audios/licencias del usuario. P4.2 cerrada, tag `p4.2-stabilized`). Corto y priorizado sobre el estado real.*
 
 ## Estado
 
@@ -23,6 +23,13 @@ estabilización implementadas**: baseline Git auditado (P4.2.1), guardado con ba
 (Foojay fuera, wrapper 9.6.1, catálogo limpio, Compose sin warnings, `IconDipSize`
 resuelto de raíz) (P4.2.4), documentación real sin contradicciones (P4.2.5). Gate final
 consolidado corrido (208 tests, lint 0, wrapper offline OK) + tag `p4.2-stabilized`.
+**P4.3 (2026-08-22) — infraestructura de audio/legal/release implementada, NO
+release-ready**: gate `validateReleaseAudioAssets` (falla release sin los 6 `.ogg` o con
+`LEGAL.md` pendiente, debug sigue tolerante), `SoundManager` auditado (ya soporta todo),
+`PRIVACY-POLICY.md` nuevo (borrador publicable, 2 placeholders), procedencia de
+iconos/fuentes/imágenes auditada en `LEGAL.md` (sin hallazgos). **Bloqueo real: faltan
+los 6 audios reales + licencia, solo el usuario puede proveerlos** — sin eso, P4.4 no
+puede cortar un RC real.
 
 ## Etapa D — Gating de rareza en cofres (2026-07-29) — HECHO
 - ✅ Cofres y premio de módulo gateados por nivel (sorteo ponderado, `unlockLevel`

@@ -11,8 +11,10 @@ no es software de código abierto.
 
 - Versión en código: `versionName = "1.7"`, `versionCode = 6` (RC v1.8 aún no cortado)
 - Application ID: `com.enzog.aprendecomputacion`
-- Fase actual: P4.2 (estabilización — persistencia protegida, racha por calendario,
-  deuda de build/toolchain, documentación) implementada y validada
+- Fase actual: P4.3 (audio/legal/release-quality) — infraestructura implementada
+  (gate de release, `PRIVACY-POLICY.md`, procedencia de assets auditada), **NO
+  release-ready**: bloqueada hasta que se provean los 6 `.ogg` reales + su licencia.
+  P4.2 (estabilización) cerrada, tag `p4.2-stabilized`.
 - Detalle completo: [PROJECT_STATE.md](PROJECT_STATE.md)
 
 ## Stack
@@ -68,6 +70,8 @@ De más a menos autoritativo para "qué es verdad ahora mismo":
    checklists de validación manual.
 4. **[SECURITY.md](SECURITY.md)** / **[LEGAL.md](LEGAL.md)** — postura de seguridad y
    cumplimiento legal reales (sin backend/cuentas/ads/billing).
+   [`PRIVACY-POLICY.md`](PRIVACY-POLICY.md) — texto base listo para publicar (P4.3),
+   con 2 placeholders (fecha, contacto) que son decisión del usuario.
 5. **[production/CHANGELOG.md](production/CHANGELOG.md)** — historial de versiones,
    más detallado pero puede quedar un paso atrás del estado real entre fases.
 6. **[production/roadmap.md](production/roadmap.md)** — plan priorizado, siempre el

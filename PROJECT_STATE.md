@@ -1,6 +1,8 @@
 # Project State — Tech Game / Aprende Computación
 
-*Updated: 2026-08-22 — P4.2 (stabilization: save protection, calendar streak, build/toolchain debt, documentation) implemented and validated — see "P4.2 Gate" below*
+*Updated: 2026-08-22 — P4.3 (audio/legal/release-quality infrastructure) implemented;
+NOT release-ready — blocked on the user providing 6 real `.ogg` files + their licenses.
+P4.2 (stabilization) closed and tagged `p4.2-stabilized` — see "P4.2 Gate" below.*
 
 ## Current Baseline
 
@@ -116,6 +118,33 @@ Implemented systems:
     `currentStreak`/`lastPlayDate` field names, R8, `allowBackup=false`, `applicationId`,
     `namespace`, `targetSdk`, economy constants, `MainDashboard`/`GameViewModel`/
     `GameStateManager` were NOT split.
+  - P4.2 CLOSED and tagged `p4.2-stabilized` (commit `7851790`). Accepted by the user.
+- **P4.3 (2026-08-22) — Audio/legal/release-quality infrastructure: IMPLEMENTED,
+  but P4.3 is NOT release-ready and should not be reported as closed.** Everything code-
+  and doc-side that does not require the user's actual audio files is done:
+  - `validateReleaseAudioAssets` Gradle task (`app/build.gradle.kts`) wired into
+    `assembleRelease`/`bundleRelease` — fails the build if any of the 6 required
+    `.ogg` files is missing/empty, or if `LEGAL.md` still has `(pending)` for any of
+    them. `assembleDebug` has zero dependency on this task (confirmed via
+    `--dry-run`) — debug stays tolerant of missing audio assets, by design.
+  - `SoundManager` audited (not re-coded, already correct): real decoding
+    (MediaPlayer/SoundPool), music loop, independent music/SFX volume, pause/resume
+    via Activity lifecycle, real `AudioFocusRequest` (API26+/legacy), silent
+    (never crashes) when an asset is absent in debug.
+  - `LEGAL.md`: audio table intact with all 6 rows still `(pending)` — this is
+    CORRECT, it reflects reality (no `.ogg` files provided). Added provenance audit:
+    launcher icon (original vector art from the initial AI Studio scaffold, see
+    ADR-001), zero bundled fonts (the 3 `FontChoice` options are Android's built-in
+    generic families), zero brand logos/images anywhere in the codebase (audited).
+  - `PRIVACY-POLICY.md` (new, repo root): publishable draft with exactly 2
+    placeholders (publish date, contact email/URL) — both are the user's decision,
+    not invented.
+  - **What's still missing (blocks release, not implementation):** the user has not
+    provided the 6 real `.ogg` files or their license/source/author/attribution. No
+    audio files were invented or committed. `validateReleaseAudioAssets` will
+    correctly fail `assembleRelease`/`bundleRelease` until they land — this is the
+    intended behavior, not a bug.
+
 ## P4.2 Gate — final consolidated validation (2026-08-22), before tag `p4.2-stabilized`
 
 Ran with `JAVA_HOME`/`ANDROID_HOME` explicit (JDK 21 required — Java 17 makes

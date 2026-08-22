@@ -178,9 +178,14 @@ Run `connectedDebugAndroidTest` only when a physical device or emulator is conne
 ## Play Store Checklist
 
 - Signed AAB generated.
-- Privacy policy published.
+- Privacy policy published. **Draft text ready**: [`PRIVACY-POLICY.md`](PRIVACY-POLICY.md)
+  (P4.3) — needs a real contact email/URL filled in and to be hosted at a public URL
+  before submitting; both are user decisions outside this repo.
 - Data Safety form: no data collected, assuming no analytics/ads/backend were added.
 - App category and age rating completed.
 - Screenshots captured from a real device.
-- Support email and store listing copy prepared.
-- Trademark/no-affiliation disclaimer included in listing or policy.
+- Support email and store listing copy prepared — contact placeholder lives in
+  `PRIVACY-POLICY.md`, fill in before publishing.
+- Trademark/no-affiliation disclaimer included in listing or policy — **already
+  drafted**, see `LEGAL.md` "Trademarks and Brands" (same text is in
+  `PRIVACY-POLICY.md`), reuse verbatim.
