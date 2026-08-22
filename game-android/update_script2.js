@@ -1,0 +1,11 @@
+const fs = require("fs");
+let content = fs.readFileSync("app/src/main/java/com/example/data/GameState.kt", "utf-8");
+content = content.replace(/(id = "lesson_4_hdd",\s*title = "[^"]+",\s*subtitle = "[^"]+",\s*moduleNumber = )1,/g, "$15,");
+content = content.replace(/(id = "lesson_5_mobo",\s*title = "[^"]+",\s*subtitle = "[^"]+",\s*moduleNumber = )1,/g, "$16,");
+content = content.replace(/(id = "lesson_6_ram",\s*title = "[^"]+",\s*subtitle = "[^"]+",\s*moduleNumber = )1,/g, "$14,");
+content = content.replace(/(id = "lesson_7_ssd",\s*title = "[^"]+",\s*subtitle = "[^"]+",\s*moduleNumber = )1,/g, "$15,");
+content = content.replace(/(id = "lesson_8_cooler",\s*title = "[^"]+",\s*subtitle = "[^"]+",\s*moduleNumber = )1,/g, "$17,");
+content = content.replace(/(id = "lesson_9_nvme",\s*title = "[^"]+",\s*subtitle = "[^"]+",\s*moduleNumber = )1,/g, "$15,");
+content = content.replace(/(id = "lesson_10_case",\s*title = "[^"]+",\s*subtitle = "[^"]+",\s*moduleNumber = )1,/g, "$18,");
+fs.writeFileSync("app/src/main/java/com/example/data/GameState.kt", content);
+console.log("Done");

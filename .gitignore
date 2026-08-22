@@ -1,0 +1,100 @@
+# === Product scope ===
+# This repo tracks the PRODUCT ONLY: game-android/, docs/, design/, production/
+# (minus ephemeral session state/logs), and the root docs listed below.
+# Everything under "Auxiliary tooling / template scaffolding" is intentionally
+# excluded — it is not part of the shipped game.
+
+# === Auxiliary tooling / template scaffolding (not part of the product) ===
+.claude/
+.github/
+/CCGS Skill Testing Framework/
+/Claude-Code-Game-Studios/
+/CONTRIBUTING.md
+/UPGRADING.md
+/src/
+
+# === CCGS framework docs/registries — generic template content, never
+# populated with real Aprende Computación data, not authoritative for this
+# product. Files stay on disk locally (some skills still read them); just
+# not versioned. See production/baseline-p4.1-audited.md for the audit. ===
+docs/CLAUDE.md
+docs/COLLABORATIVE-DESIGN-PRINCIPLE.md
+docs/WORKFLOW-GUIDE.md
+docs/engine-reference/
+docs/examples/
+docs/registry/
+docs/architecture/tr-registry.yaml
+design/CLAUDE.md
+design/registry/
+
+# === SDK / JDK / Gradle toolchain (redistributable, not source) ===
+/tools/
+
+# === Ephemeral session state (per production/CLAUDE.md convention) ===
+production/session-state/
+production/session-logs/
+
+# === Android / Gradle build output ===
+**/build/
+game-android/.gradle/
+game-android/.kotlin/
+game-android/local.properties
+game-android/.env
+game-android/captures/
+game-android/.externalNativeBuild/
+game-android/.cxx/
+*.iml
+.idea/
+
+# === Keystores / signing material (NEVER commit) ===
+*.jks
+*.keystore
+*.p12
+*.pfx
+debug.keystore
+
+# === Built artifacts (never commit binaries) ===
+*.apk
+*.aab
+
+# === Secrets and environment ===
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# === IDE and Editor ===
+.vs/
+.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# === OS Generated ===
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+ehthumbs_vista.db
+$RECYCLE.BIN/
+
+# === Claude Code Local ===
+.claude/settings.local.json
+CLAUDE.local.md
+
+# === Temporary and Cache ===
+*.tmp
+*.temp
+*.cache
+*.log
+node_modules/
+
+# === Archives ===
+*.zip
+*.tar.gz
+*.rar
+*.7z
