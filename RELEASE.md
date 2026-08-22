@@ -50,6 +50,75 @@ were regenerated (no signing/version change involved).
   SHA-256: `d4e9111b64a4d690b47acc14b68c7782893190ec3183ccbc2c06e08cf6d9eba1`
 - `versionCode`/`versionName` unchanged (`6`/`"1.7"`).
 
+## P4.4 Pre-RC External Checklist — nothing here is done yet
+
+Everything in this section is a **user decision or a user-supplied artifact** — none of
+it can be completed by an assistant working in this repo. `versionCode`/`versionName`
+stay at `6`/`"1.7"` and no RC gets cut until every box below is checked for real (not
+just documented as "planned"). See `PROJECT_STATE.md` P4.3 section for why this is
+blocked right now: the 6 audio files.
+
+### Audio / Legal (blocks `assembleRelease`/`bundleRelease` automatically — see P4.3)
+
+- [ ] Provide the 6 real files in `game-android/app/src/main/assets/audio/`:
+      `music_loop.ogg`, `sfx_click.ogg`, `sfx_correct.ogg`, `sfx_error.ogg`,
+      `sfx_chest.ogg`, `sfx_levelup.ogg`.
+- [ ] Fill in Source/License/Attribution for all 6 rows in `LEGAL.md`'s audio table
+      (no more `(pending)`).
+- [ ] Publish `PRIVACY-POLICY.md` at a public URL (any static host — GitHub Pages,
+      a personal site, etc.).
+- [ ] Fill in the real publish date and a real contact email/URL in
+      `PRIVACY-POLICY.md` (currently 2 placeholders).
+
+### Signing key (must happen outside this repo, never inside it)
+
+- [ ] Create the definitive Play App Signing upload key outside the repo (e.g. with
+      `keytool -genkeypair`, on your own machine, NOT in `game-android/`).
+- [ ] Store the keystore file **encrypted**, in **two independent locations**
+      (e.g. an encrypted password manager attachment + an encrypted external drive/
+      cloud vault — not the same provider twice, and never this Git repo).
+- [ ] Record, WITHOUT passwords, in a safe note (not committed):
+      - key alias
+      - SHA-256 certificate fingerprint (command below)
+      - the logical location of each of the two encrypted copies (not the password)
+      - a recovery procedure: who can access each location, and the steps to restore
+        the keystore from either copy if the working machine is lost.
+
+### Play Console
+
+- [ ] Confirm access to a Play Console account under which
+      `com.enzog.aprendecomputacion` will be registered/verified.
+- [ ] Activate Play App Signing for the app once the upload key above is ready.
+
+### Safe verification commands (no secrets printed, nothing generated)
+
+Get the SHA-256 fingerprint of a keystore to record above (prompts for the store
+password interactively — never pass it as a CLI argument, never paste it anywhere that
+gets logged):
+
+```powershell
+& "C:\Users\EnzoG\TechGame\tools\jdk-21\bin\keytool.exe" -list -v -keystore "C:\path\to\your\upload-key.jks" -alias your-alias
+```
+(Read the `SHA256:` line from the output — the rest of the output, including any
+password prompt, never needs to be recorded or shared.)
+
+Confirm no keystore/APK/AAB is tracked in Git (should print nothing):
+
+```powershell
+cd C:\Users\EnzoG\TechGame
+git ls-files | Select-String -Pattern "\.keystore$|\.jks$|\.apk$|\.aab$"
+```
+
+Confirm the release gate still blocks (should print `BUILD FAILED` with a message
+about missing/pending audio, as long as the 6 `.ogg` files aren't provided yet):
+
+```powershell
+cd C:\Users\EnzoG\TechGame\game-android
+$env:JAVA_HOME = 'C:\Users\EnzoG\TechGame\tools\jdk-21'
+$env:ANDROID_HOME = 'C:\Users\EnzoG\TechGame\tools\android-sdk'
+.\gradlew.bat validateReleaseAudioAssets --console=plain
+```
+
 ## Required Environment
 
 Set these variables before any release build:
