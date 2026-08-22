@@ -58,6 +58,38 @@ stay at `6`/`"1.7"` and no RC gets cut until every box below is checked for real
 just documented as "planned"). See `PROJECT_STATE.md` P4.3 section for why this is
 blocked right now: the 6 audio files.
 
+### User Inputs Needed
+
+Use this as the handoff package for the next step. Do not paste passwords here or in any
+chat/log; only provide files and non-secret metadata.
+
+Required audio files:
+
+| File | Provided? | Source / URL | Author | License | Attribution text required? |
+|---|---|---|---|---|---|
+| `music_loop.ogg` | [ ] |  |  |  |  |
+| `sfx_click.ogg` | [ ] |  |  |  |  |
+| `sfx_correct.ogg` | [ ] |  |  |  |  |
+| `sfx_error.ogg` | [ ] |  |  |  |  |
+| `sfx_chest.ogg` | [ ] |  |  |  |  |
+| `sfx_levelup.ogg` | [ ] |  |  |  |  |
+
+Publication details needed from the user:
+
+- Privacy policy public URL:
+- Privacy policy publication date:
+- Support email or support URL:
+- Store listing trademark/no-affiliation disclaimer approved: [ ]
+
+Signing / Play Console details needed from the user, without secrets:
+
+- Upload key created outside this repo: [ ]
+- Upload key alias:
+- Upload key SHA-256 certificate fingerprint:
+- Keystore encrypted in two independent locations: [ ]
+- Play Console access confirmed: [ ]
+- Play App Signing activated or ready to activate: [ ]
+
 ### Audio / Legal (blocks `assembleRelease`/`bundleRelease` automatically — see P4.3)
 
 - [ ] Provide the 6 real files in `game-android/app/src/main/assets/audio/`:
