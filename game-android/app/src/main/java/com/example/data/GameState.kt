@@ -618,13 +618,31 @@ object GameCurriculum {
     )
 }
 
+/**
+ * Resultado tipado de cargar el progreso (P4.2.2 — protección de partidas).
+ * Todos los estados exponen el `PlayerState` resultante — la UI puede leerlo
+ * siempre igual; el tipo concreto es solo para decidir si mostrar un aviso.
+ */
+sealed class PlayerStateLoadResult(val state: PlayerState) {
+    /** No existía ningún save primario (primera vez que se abre la app). */
+    class Fresh(state: PlayerState) : PlayerStateLoadResult(state)
+    /** Primario válido, cargado normalmente (con sus migraciones si aplicaban). */
+    class Loaded(state: PlayerState) : PlayerStateLoadResult(state)
+    /** Primario corrupto; se recuperó desde `player_state_backup`. */
+    class RecoveredFromBackup(state: PlayerState) : PlayerStateLoadResult(state)
+    /** Primario Y backup corruptos/ausentes; se reinició a un estado limpio. */
+    class ResetAfterCorruption(state: PlayerState) : PlayerStateLoadResult(state)
+}
+
 // === Player State (SharedPreferences setup) ===
 class GameStateManager(private val context: Context) {
     private val PREFS_NAME = "pc_builder_game_prefs"
     private val KEY_PLAYER_STATE = "player_state"
+    private val KEY_PLAYER_STATE_BACKUP = "player_state_backup"
     private val LEGACY_BUILD_FLAG_ID = "build_boot_complete"
     private val CURRENT_SCHEMA_VERSION = 4
     private val WORKSHOP_SLOT_IDS = listOf("slot_1", "slot_2", "slot_3", "slot_4", "slot_5")
+    private val DATE_PATTERN = Regex("""^(\d{4})-(\d{2})-(\d{2})$""")
 
     private val moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
@@ -632,19 +650,79 @@ class GameStateManager(private val context: Context) {
 
     private val playerStateAdapter = moshi.adapter(PlayerState::class.java)
 
-    fun loadState(): PlayerState {
-        val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val json = prefs.getString(KEY_PLAYER_STATE, null)
-        if (json.isNullOrBlank()) {
-            return PlayerState()
-        }
-        val loaded = try {
-            playerStateAdapter.fromJson(json) ?: PlayerState()
+    private fun parsePlayerStateOrNull(json: String?): PlayerState? {
+        if (json.isNullOrBlank()) return null
+        return try {
+            playerStateAdapter.fromJson(json)
         } catch (e: Exception) {
-            Log.e("StateManager", "Error parsing state", e)
-            PlayerState()
+            null
         }
-        return migrateLoadedState(loaded)
+    }
+
+    /**
+     * Carga con fallback a backup (P4.2.2). Único mecanismo real de carga —
+     * `loadState()` delega acá por compatibilidad hacia atrás.
+     *
+     * primario válido            -> Loaded (con migraciones normales)
+     * primario ausente           -> Fresh (nunca hubo save; no es corrupción)
+     * primario corrupto + backup válido   -> RecoveredFromBackup, y el backup
+     *   se restaura como nuevo primario (escritura directa, SIN tocar backup)
+     * primario corrupto + backup inválido -> ResetAfterCorruption, estado
+     *   limpio persistido como primario (SIN tocar backup)
+     */
+    fun loadPlayerState(): PlayerStateLoadResult {
+        val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val primaryJson = prefs.getString(KEY_PLAYER_STATE, null)
+
+        val primaryState = parsePlayerStateOrNull(primaryJson)
+        if (primaryState != null) {
+            return PlayerStateLoadResult.Loaded(migrateLoadedState(primaryState))
+        }
+
+        // Primario ausente O corrupto: en ambos casos hay que revisar el backup
+        // ANTES de decidir nada — "ausente" no es lo mismo que "nunca hubo
+        // progreso" si el backup sí tiene una copia válida.
+        if (primaryJson.isNullOrBlank()) {
+            Log.w("StateManager", "player_state ausente, verificando backup antes de asumir instalación nueva")
+        } else {
+            Log.e("StateManager", "player_state primario corrupto, intentando recuperar de backup")
+        }
+        val backupJson = prefs.getString(KEY_PLAYER_STATE_BACKUP, null)
+        val backupState = parsePlayerStateOrNull(backupJson)
+        if (backupState != null) {
+            val migrated = migrateLoadedState(backupState)
+            writePrimaryOnly(migrated) // restaura el backup como nuevo primario, backup intacto
+            return PlayerStateLoadResult.RecoveredFromBackup(migrated)
+        }
+
+        // Ni primario ni backup tienen NADA (ni siquiera la clave existe): esto
+        // es una instalación nueva, no una corrupción.
+        if (primaryJson.isNullOrBlank() && backupJson.isNullOrBlank()) {
+            return PlayerStateLoadResult.Fresh(PlayerState())
+        }
+
+        Log.e("StateManager", "player_state backup tambien corrupto o ausente — reiniciando estado")
+        val reset = PlayerState()
+        writePrimaryOnly(reset) // backup intacto: no hay nada válido que promover
+        return PlayerStateLoadResult.ResetAfterCorruption(reset)
+    }
+
+    /** Compatibilidad hacia atrás: delega a [loadPlayerState] y descarta el tipo del resultado. */
+    fun loadState(): PlayerState = loadPlayerState().state
+
+    /**
+     * Escribe SOLO la clave primaria, sin tocar el backup. Usado exclusivamente
+     * por la recuperación/reset de [loadPlayerState] — ahí el backup nunca debe
+     * rotar (ya sea porque es la fuente de la recuperación, o porque ambos
+     * quedaron corruptos y no hay nada válido que promover).
+     */
+    private fun writePrimaryOnly(state: PlayerState) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = playerStateAdapter.toJson(state)
+        val success = prefs.edit().putString(KEY_PLAYER_STATE, json).commit()
+        if (!success) {
+            Log.e("StateManager", "Fallo al persistir el estado recuperado/reiniciado")
+        }
     }
 
     /**
@@ -657,8 +735,7 @@ class GameStateManager(private val context: Context) {
         if (migrated.schemaVersion < CURRENT_SCHEMA_VERSION) {
             migrated = migrated.copy(schemaVersion = CURRENT_SCHEMA_VERSION)
         }
-        if (migrated != state) saveState(migrated)
-        return migrated
+        return if (migrated != state) persist(state, migrated) else migrated
     }
 
     /**
@@ -691,29 +768,151 @@ class GameStateManager(private val context: Context) {
         )
     }
 
-    private fun saveState(state: PlayerState) {
+    /**
+     * Seam SOLO para tests: fuerza que el próximo/los próximos `commit()` de
+     * [tryPersist] fallen, sin tocar ningún call site de producción. Android/
+     * Robolectric no ofrecen forma de simular una falla real de I/O en
+     * `SharedPreferences.Editor.commit()` (el shadow de Robolectric siempre
+     * devuelve `true`), así que esto es lo mínimo necesario para probar el
+     * contrato "si falla, no avanzar" sin ampliar la superficie pública real.
+     */
+    internal var forceCommitFailureForTests: Boolean = false
+
+    /**
+     * Guardado seguro (P4.2.2). Antes de pisar el primario, el primario ACTUAL
+     * (si es JSON válido) pasa a ser el nuevo backup — nunca se promueve JSON
+     * inválido/inexistente a backup. Primario y backup se escriben en el MISMO
+     * `Editor.commit()` (síncrono, no `apply()`): o se persisten juntos, o el
+     * intento falla junto y ninguno de los dos queda con basura a medio escribir.
+     *
+     * Devuelve `true`/`false` según si el commit tuvo éxito — [persist] y
+     * [persistOrNull] son los puntos de entrada reales que usan los mutadores;
+     * ambos honran el contrato "si falla, no avanzar" cada uno a su manera.
+     */
+    private fun tryPersist(candidate: PlayerState): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val json = playerStateAdapter.toJson(state)
-        prefs.edit().putString(KEY_PLAYER_STATE, json).apply()
+        val candidateJson = playerStateAdapter.toJson(candidate)
+        val currentPrimaryJson = prefs.getString(KEY_PLAYER_STATE, null)
+        val currentPrimaryValid = parsePlayerStateOrNull(currentPrimaryJson) != null
+
+        val editor = prefs.edit().putString(KEY_PLAYER_STATE, candidateJson)
+        if (currentPrimaryValid) {
+            editor.putString(KEY_PLAYER_STATE_BACKUP, currentPrimaryJson)
+        }
+        val success = if (forceCommitFailureForTests) false else editor.commit()
+        if (!success) {
+            Log.e("StateManager", "Fallo al commitear player_state (primario+backup)")
+        }
+        return success
     }
+
+    /**
+     * Transición `previous -> candidate -> resultado persistido`. Si el commit
+     * falla, retorna `previous`: el estado EFECTIVO del juego nunca avanza a
+     * un candidato que no llegó a disco. Usado por los mutadores que devuelven
+     * `PlayerState` directamente.
+     */
+    private fun persist(previous: PlayerState, candidate: PlayerState): PlayerState =
+        if (tryPersist(candidate)) candidate else previous
+
+    /**
+     * Igual que [persist], pero para mutadores que devuelven un resultado
+     * propio (`Pair`, resultado sellado) en vez de `PlayerState` — cada uno
+     * mapea el `null` de fallo a su propio "no se pudo" (ej. `Rejected`).
+     */
+    private fun persistOrNull(previous: PlayerState, candidate: PlayerState): PlayerState? =
+        if (tryPersist(candidate)) candidate else null
     
+    /**
+     * Racha diaria (P4.2.3) — persiste el resultado de [computeStreakState].
+     */
     fun updateStreak(state: PlayerState, todayStr: String): PlayerState {
-        if (state.lastPlayDate == todayStr) return state
-        val newState = state.copy(currentStreak = state.currentStreak + 1, lastPlayDate = todayStr)
-        saveState(newState)
-        return newState
+        val newState = computeStreakState(state, todayStr)
+        return if (newState == state) state else persist(state, newState)
     }
-    
-    fun resetProgress(): PlayerState {
+
+    /**
+     * Cálculo PURO de la racha diaria — sin efectos secundarios, no persiste.
+     * Existe como función separada para que `GameViewModel.init` pueda aplicar
+     * la MISMA regla en memoria sin disparar un save (ver P4.2.2: justo tras
+     * `RecoveredFromBackup`/`ResetAfterCorruption` no se debe rotar el backup
+     * recién restaurado).
+     *
+     * Compara `lastPlayDate`/`todayStr` como fechas CALENDARIO `yyyy-MM-dd`
+     * (día completo, sin horas ni timezone/DST) vía [epochDayOrNull] — nunca
+     * como timestamps ni con `Date`/`Calendar` (evita el bug clásico de
+     * "medianoche + DST" corriendo la racha un día).
+     *
+     * Reglas:
+     *  - `lastPlayDate` vacío/inválido -> racha = 1 (primer inicio o dato corrupto)
+     *  - `todayStr` inválido -> racha = 1 (no hay fecha real con la que comparar)
+     *  - mismo día calendario -> sin cambios (mismo `state`)
+     *  - día calendario siguiente exacto -> racha + 1
+     *  - cualquier otro caso (reloj atrasado, o gap > 1 día) -> racha = 1
+     */
+    fun computeStreakState(state: PlayerState, todayStr: String): PlayerState {
+        val lastEpochDay = epochDayOrNull(state.lastPlayDate)
+        if (lastEpochDay == null) {
+            return if (state.lastPlayDate == todayStr) state
+                   else state.copy(currentStreak = 1, lastPlayDate = todayStr)
+        }
+        val todayEpochDay = epochDayOrNull(todayStr)
+            ?: return state.copy(currentStreak = 1, lastPlayDate = todayStr)
+
+        return when (todayEpochDay - lastEpochDay) {
+            0L -> state
+            1L -> state.copy(currentStreak = state.currentStreak + 1, lastPlayDate = todayStr)
+            else -> state.copy(currentStreak = 1, lastPlayDate = todayStr) // atrás o gap > 1 día
+        }
+    }
+
+    /**
+     * Parsea una fecha `yyyy-MM-dd` estricta a un número de día ordinal
+     * (días desde una época fija, algoritmo de Howard Hinnant — proleptic
+     * Gregorian, aritmética entera pura). `null` si el formato o el
+     * calendario (mes/día fuera de rango, día inexistente en ese mes) son
+     * inválidos. Deliberadamente NO usa `SimpleDateFormat`/`Calendar`/`Date`
+     * para esto: son sensibles a timezone/DST del dispositivo, justo lo que
+     * este cálculo tiene que evitar.
+     */
+    private fun epochDayOrNull(dateStr: String): Long? {
+        val match = DATE_PATTERN.matchEntire(dateStr) ?: return null
+        val (yStr, mStr, dStr) = match.destructured
+        val year = yStr.toInt()
+        val month = mStr.toInt()
+        val day = dStr.toInt()
+        if (month !in 1..12) return null
+        if (day !in 1..daysInMonth(year, month)) return null
+        return daysFromCivil(year, month, day)
+    }
+
+    private fun isLeapYear(year: Int): Boolean = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+
+    private fun daysInMonth(year: Int, month: Int): Int = when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        2 -> if (isLeapYear(year)) 29 else 28
+        else -> 30
+    }
+
+    /** days_from_civil (Howard Hinnant) — https://howardhinnant.github.io/date_algorithms.html */
+    private fun daysFromCivil(y: Int, m: Int, d: Int): Long {
+        val yAdj = if (m <= 2) y - 1 else y
+        val era = (if (yAdj >= 0) yAdj else yAdj - 399) / 400
+        val yoe = yAdj - era * 400
+        val doy = (153 * (if (m > 2) m - 3 else m + 9) + 2) / 5 + d - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era.toLong() * 146097L + doe.toLong() - 719468L
+    }
+
+    fun resetProgress(previous: PlayerState): PlayerState {
         val s = PlayerState()
-        saveState(s)
-        return s
+        return persist(previous, s)
     }
-    
+
     fun completeLesson(state: PlayerState, lessonId: String): PlayerState {
         val s = state.copy(completedLessonIds = state.completedLessonIds + lessonId)
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /**
@@ -737,15 +936,13 @@ class GameStateManager(private val context: Context) {
             lastDailyBonusDate = todayStr,
             lessonStars = state.lessonStars + (lessonId to bestStars)
         )
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /** XP de consolación al fallar un nivel (sin completar, sin oro, sin drop). */
     fun applyFailConsolation(state: PlayerState, xp: Int): PlayerState {
         val s = state.copy(xp = state.xp + xp)
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /**
@@ -766,8 +963,7 @@ class GameStateManager(private val context: Context) {
             gold = state.gold + rewardGold,
             xp = state.xp + rewardXp
         )
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     fun grantModuleReward(state: PlayerState, moduleNumber: Int, componentId: String?): PlayerState {
@@ -776,8 +972,7 @@ class GameStateManager(private val context: Context) {
             claimedModuleRewards = state.claimedModuleRewards + moduleNumber,
             inventoryItemIds = if (componentId != null) state.inventoryItemIds + componentId else state.inventoryItemIds
         )
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /**
@@ -805,14 +1000,12 @@ class GameStateManager(private val context: Context) {
             claimedMilestones = newClaimed,
             inventoryItemIds = newInventory
         )
-        saveState(s)
-        return s
+        return persist(state, s)
     }
-    
+
     fun addXpAndGold(state: PlayerState, addedXp: Int, addedGold: Int): PlayerState {
         val s = state.copy(xp = state.xp + addedXp, gold = state.gold + addedGold)
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /**
@@ -822,8 +1015,7 @@ class GameStateManager(private val context: Context) {
     fun grantFirstPcBuildBonus(state: PlayerState, addedXp: Int, addedGold: Int): PlayerState {
         if (state.hasBuiltFirstPc) return state
         val s = state.copy(hasBuiltFirstPc = true, xp = state.xp + addedXp, gold = state.gold + addedGold)
-        saveState(s)
-        return s
+        return persist(state, s)
     }
     
     /**
@@ -854,8 +1046,8 @@ class GameStateManager(private val context: Context) {
             claimsRemaining = if (hasFreeClaim) state.claimsRemaining - 1 else state.claimsRemaining,
             inventoryItemIds = state.inventoryItemIds + item.id
         )
-        saveState(s)
-        return Pair(s, item)
+        val persisted = persistOrNull(state, s) ?: return null
+        return Pair(persisted, item)
     }
 
     /**
@@ -877,8 +1069,8 @@ class GameStateManager(private val context: Context) {
         val remaining = state.inventoryItemIds.toMutableList()
         repeat(quantity) { remaining.remove(itemId) }
         val s = state.copy(gold = state.gold + goldEarned, inventoryItemIds = remaining)
-        saveState(s)
-        return SellDuplicatesOutcome.Sold(s, itemId, quantity, goldEarned)
+        val persisted = persistOrNull(state, s) ?: return SellDuplicatesOutcome.Rejected
+        return SellDuplicatesOutcome.Sold(persisted, itemId, quantity, goldEarned)
     }
 
     fun saveAssembledComponent(state: PlayerState, type: ComponentType, itemId: String?): PlayerState {
@@ -889,8 +1081,7 @@ class GameStateManager(private val context: Context) {
            newMap[type.name] = itemId
        }
        val s = state.copy(assembledPcIds = newMap)
-       saveState(s)
-       return s
+       return persist(state, s)
     }
 
     // ============ Taller con Propósito — Encargos de Abso (P3) ============
@@ -905,15 +1096,13 @@ class GameStateManager(private val context: Context) {
         if (contractId == null) {
             if (state.activeWorkshopContractId == null) return state
             val s = state.copy(activeWorkshopContractId = null)
-            saveState(s)
-            return s
+            return persist(state, s)
         }
         val contract = WorkshopContractCatalog.findById(contractId) ?: return state
         if (!WorkshopContractEngine.isUnlocked(contract, state)) return state
         if (state.activeWorkshopContractId == contractId) return state
         val s = state.copy(activeWorkshopContractId = contractId)
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /**
@@ -985,10 +1174,11 @@ class GameStateManager(private val context: Context) {
             },
             bestWorkshopBuild = if (isNewRecord) snapshot else state.bestWorkshopBuild
         )
-        saveState(s)
+        val persisted = persistOrNull(state, s)
+            ?: return WorkshopDeliveryOutcome.Rejected(WorkshopRejectionReason.PERSISTENCE_FAILED, evaluation)
 
         return WorkshopDeliveryOutcome.Delivered(
-            state = s,
+            state = persisted,
             contract = contract,
             goldAwarded = goldAwarded,
             xpAwarded = xpAwarded,
@@ -1013,8 +1203,7 @@ class GameStateManager(private val context: Context) {
         val s = state.copy(
             savedWorkshopBuilds = state.savedWorkshopBuilds + (slotId to SavedWorkshopBuild(name, snapshot))
         )
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /** Renombra un slot existente sin tocar su snapshot. */
@@ -1022,15 +1211,13 @@ class GameStateManager(private val context: Context) {
         val existing = state.savedWorkshopBuilds[slotId] ?: return state
         val name = normalizedSlotName(rawName, slotId)
         val s = state.copy(savedWorkshopBuilds = state.savedWorkshopBuilds + (slotId to existing.copy(name = name)))
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     fun deleteWorkshopBuildSlot(state: PlayerState, slotId: String): PlayerState {
         if (slotId !in state.savedWorkshopBuilds) return state
         val s = state.copy(savedWorkshopBuilds = state.savedWorkshopBuilds - slotId)
-        saveState(s)
-        return s
+        return persist(state, s)
     }
 
     /**
@@ -1046,7 +1233,6 @@ class GameStateManager(private val context: Context) {
         }
         if (!piecesStillOwned) return null
         val s = state.copy(assembledPcIds = saved.snapshot.componentIds)
-        saveState(s)
-        return s
+        return persistOrNull(state, s)
     }
 }

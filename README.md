@@ -11,38 +11,44 @@ no es software de código abierto.
 
 - Versión en código: `versionName = "1.7"`, `versionCode = 6` (RC v1.8 aún no cortado)
 - Application ID: `com.enzog.aprendecomputacion`
-- Fase actual: P4.1 (rebalance de economía) implementada y validada
+- Fase actual: P4.2 (estabilización — persistencia protegida, racha por calendario,
+  deuda de build/toolchain, documentación) implementada y validada
 - Detalle completo: [PROJECT_STATE.md](PROJECT_STATE.md)
 
 ## Stack
 
 - Android nativo — Kotlin 2.2, Jetpack Compose, Material 3 (ver
   [docs/architecture/ADR-001-native-kotlin-compose-stack.md](docs/architecture/ADR-001-native-kotlin-compose-stack.md))
-- Gradle 9.6.1, JDK 21, Android SDK 36.1 — toolchain portable en `tools/`
-  (no versionado, ver `RELEASE.md` para cómo obtenerlo)
+- Gradle 9.6.1 (via Gradle Wrapper, `game-android/gradlew`), JDK 21, Android SDK 36.1
+  — SDK/JDK viven en `tools/` (no versionado, ver `RELEASE.md` para cómo obtenerlo)
 - Persistencia: Moshi JSON en SharedPreferences
 - Tests: JUnit 4 + Robolectric + Roborazzi (screenshot)
 
 ## Build
 
-Desde `game-android/`:
+Desde `game-android/`, con el Gradle Wrapper (recomendado — funciona offline una vez
+descargado Gradle 9.6.1 una primera vez):
 
 ```powershell
 $env:JAVA_HOME='C:\path\to\tools\jdk-21'
 $env:ANDROID_HOME='C:\path\to\tools\android-sdk'
-.\..\tools\gradle-9.6.1\bin\gradle.bat testDebugUnitTest --console=plain
-.\..\tools\gradle-9.6.1\bin\gradle.bat lintDebug --console=plain
-.\..\tools\gradle-9.6.1\bin\gradle.bat assembleDebug --console=plain
+.\gradlew.bat testDebugUnitTest --console=plain
+.\gradlew.bat lintDebug --console=plain
+.\gradlew.bat assembleDebug --console=plain
 ```
 
-Ver [RELEASE.md](RELEASE.md) para builds de release (firma, requisitos, checklist).
+`JAVA_HOME` debe ser JDK 21 explícito — con Java 17 Robolectric + SDK 36 fallan antes
+de correr los tests. Ver [game-android/README.md](game-android/README.md) para detalle,
+y [RELEASE.md](RELEASE.md) para builds de release (firma, requisitos, checklist).
 
 ## Estructura
 
 ```text
 game-android/    Proyecto Android real (código fuente del juego)
-docs/            Documentación técnica (ADRs, referencias de engine, ejemplos)
-design/          Documento de diseño del juego (GDD) y registro de entidades
+docs/            Solo docs/architecture/ADR-001 (decisión real de stack) — el resto
+                 del template CCGS (engine-reference, examples, registries vacíos)
+                 no está versionado, ver production/baseline-p4.1-audited.md
+design/          GDD histórico (design/gdd/game-concept.md)
 production/      Estado de producción: CHANGELOG, SYSTEMS, roadmap
 ```
 
@@ -50,12 +56,28 @@ production/      Estado de producción: CHANGELOG, SYSTEMS, roadmap
 y `tools/` son andamiaje de desarrollo/framework — no forman parte del
 producto y no están versionados (ver `.gitignore`).
 
-## Documentación
+## Documentación — jerarquía y autoridad
 
-- [PROJECT_STATE.md](PROJECT_STATE.md) — estado real del proyecto, qué está hecho y qué falta
-- [production/SYSTEMS.md](production/SYSTEMS.md) — arquitectura de sistemas del juego
-- [production/CHANGELOG.md](production/CHANGELOG.md) — historial de versiones
-- [production/roadmap.md](production/roadmap.md) — plan priorizado
-- [RELEASE.md](RELEASE.md) — proceso de release, identidad de la app, checklists
-- [SECURITY.md](SECURITY.md) — postura de seguridad
-- [LEGAL.md](LEGAL.md) — cumplimiento legal, licencias de assets, marcas
+De más a menos autoritativo para "qué es verdad ahora mismo":
+
+1. **[PROJECT_STATE.md](PROJECT_STATE.md)** — estado real del proyecto: qué está hecho,
+   qué falta, bloqueos reales. Si algo contradice a otro doc, PROJECT_STATE gana.
+2. **[production/SYSTEMS.md](production/SYSTEMS.md)** — arquitectura real de los
+   sistemas del juego (cómo funciona el código HOY, no cómo se diseñó originalmente).
+3. **[RELEASE.md](RELEASE.md)** — identidad de la app, proceso de build/firma,
+   checklists de validación manual.
+4. **[SECURITY.md](SECURITY.md)** / **[LEGAL.md](LEGAL.md)** — postura de seguridad y
+   cumplimiento legal reales (sin backend/cuentas/ads/billing).
+5. **[production/CHANGELOG.md](production/CHANGELOG.md)** — historial de versiones,
+   más detallado pero puede quedar un paso atrás del estado real entre fases.
+6. **[production/roadmap.md](production/roadmap.md)** — plan priorizado, siempre el
+   menos autoritativo sobre "qué pasó" (es sobre "qué falta").
+7. **[design/gdd/game-concept.md](design/gdd/game-concept.md)** — GDD histórico:
+   documenta la intención de diseño original, NO necesariamente el balance actual
+   (eso vive en `RewardRules`, código real, y se refleja en SYSTEMS.md/CHANGELOG.md).
+8. **[production/baseline-p4.1-audited.md](production/baseline-p4.1-audited.md)** —
+   snapshot congelado del baseline de Git, útil para comparar, no para "estado actual".
+
+Los scripts `generate_curriculum*.js`/`update_*.js` en `game-android/` son históricos
+y NO autoritativos — el currículum real vive editado a mano en `GameState.kt`
+(cada script tiene su propio aviso al respecto).

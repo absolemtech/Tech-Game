@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AlignHorizontalLeft
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -64,6 +66,7 @@ fun MainDashboard(
     val mentorAdvice by viewModel.mentorAdvice.collectAsState()
     val recentGachaItem by viewModel.recentGachaItem.collectAsState()
     val showChestAnim by viewModel.showChestAnim.collectAsState()
+    val saveIntegrityNotice by viewModel.saveIntegrityNotice.collectAsState()
 
     var currentTab by remember { mutableStateOf(MainTab.ROUTE) }
     var isMentorExpanded by remember { mutableStateOf(true) }
@@ -94,6 +97,14 @@ fun MainDashboard(
                 onSettingsClick = { showSettings = true },
                 onMilestonesClick = { showMilestones = true }
             )
+
+            // --- AVISO NO BLOQUEANTE DE INTEGRIDAD DE GUARDADO (P4.2.2) ---
+            saveIntegrityNotice?.let { notice ->
+                SaveIntegrityBanner(
+                    message = notice,
+                    onDismiss = { viewModel.dismissSaveIntegrityNotice() }
+                )
+            }
 
             // --- LOBAL MENTOR ("EL LOBO" 🐺) WIDGET ---
             MentorLoboBanner(
@@ -179,6 +190,38 @@ fun MainDashboard(
         // --- CHEST SPARKLING REVEAL ANIM OVERLAY ---
         if (showChestAnim) {
             ChestOpeningOverlay()
+        }
+    }
+}
+
+// ==========================================
+// 0. AVISO DE INTEGRIDAD DE GUARDADO (P4.2.2 — no bloqueante)
+// ==========================================
+@Composable
+fun SaveIntegrityBanner(message: String, onDismiss: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .testTag("save_integrity_banner"),
+        colors = CardDefaults.cardColors(containerColor = AccentOrange.copy(alpha = 0.15f)),
+        border = BorderStroke(1.dp, AccentOrange.copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message,
+                color = Color.White,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Cerrar aviso", tint = Color.White)
+            }
         }
     }
 }
@@ -1473,7 +1516,7 @@ private fun WorkshopArmarView(
                             val slotIcon = when (type) {
                                 ComponentType.MOTHERBOARD -> Icons.Default.DeveloperBoard
                                 ComponentType.CPU -> Icons.Default.Memory
-                                ComponentType.RAM -> Icons.Default.AlignHorizontalLeft
+                                ComponentType.RAM -> Icons.AutoMirrored.Filled.AlignHorizontalLeft
                                 ComponentType.GPU -> Icons.Default.VideoLabel
                                 ComponentType.STORAGE -> Icons.Default.Storage
                                 ComponentType.PSU -> Icons.Default.Power
@@ -2101,7 +2144,7 @@ fun ConceptMatcherGameScreen(
                 )
             }
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Regresar", tint = Color.LightGray)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Regresar", tint = Color.LightGray)
             }
         }
 
@@ -2327,7 +2370,7 @@ fun TriageDiagnosticGameScreen(
                 )
             }
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.LightGray)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.LightGray)
             }
         }
 
@@ -2367,7 +2410,7 @@ fun TriageDiagnosticGameScreen(
                     }
                 }
 
-                Divider(color = Color.DarkGray.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 12.dp))
+                HorizontalDivider(color = Color.DarkGray.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 12.dp))
 
                 Text(
                     text = '"' + ticket.description + '"',

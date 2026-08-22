@@ -69,15 +69,20 @@ P1 validation used a throwaway keystore outside the repository only to prove the
 
 ## Commands
 
-From `game-android/`:
+From `game-android/`, with the Gradle Wrapper (pinned to 9.6.1 since P4.2.4 — works
+`--offline` once Gradle has been downloaded/cached once). `JAVA_HOME` must be JDK 21
+explicit — Java 17 makes Robolectric + SDK 36 fail before tests even run:
 
 ```powershell
-.\..\tools\gradle-9.6.1\bin\gradle.bat testDebugUnitTest --console=plain
-.\..\tools\gradle-9.6.1\bin\gradle.bat lintDebug --console=plain
-.\..\tools\gradle-9.6.1\bin\gradle.bat assembleDebug --console=plain
-.\..\tools\gradle-9.6.1\bin\gradle.bat assembleRelease --console=plain
-.\..\tools\gradle-9.6.1\bin\gradle.bat bundleRelease --console=plain
+.\gradlew.bat testDebugUnitTest --console=plain
+.\gradlew.bat lintDebug --console=plain
+.\gradlew.bat assembleDebug --console=plain
+.\gradlew.bat assembleRelease --console=plain
+.\gradlew.bat bundleRelease --console=plain
 ```
+
+The portable Gradle install under `tools/gradle-9.6.1/bin/gradle.bat` also still works
+identically (same version) if you prefer not to use the wrapper.
 
 Run `connectedDebugAndroidTest` only when a physical device or emulator is connected.
 
@@ -160,7 +165,7 @@ Run `connectedDebugAndroidTest` only when a physical device or emulator is conne
 - Confirm a player can open several chests during normal progression (not just at the
   very end of the content) and that Abso's Workshop contracts feel reachable without
   finishing 100% of lessons first.
-- Confirm the lesson summary shows the net lesson reward (gold×50%/xp×85%) separately from
+- Confirm the lesson summary shows the net lesson reward (gold×65%/xp×85%) separately from
   any milestone/module reward, and that stars are never reduced.
 - Save a build, then deliver a contract that consumes a piece from that saved build;
   confirm the slot shows "Faltan N componentes" and "Cargar" is disabled.

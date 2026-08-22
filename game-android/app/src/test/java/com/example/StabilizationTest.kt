@@ -317,7 +317,7 @@ class StabilizationTest {
 
   @Test
   fun fresh_save_without_legacy_flag_has_has_built_first_pc_false() {
-    val state = manager().resetProgress()
+    val state = manager().resetProgress(PlayerState())
     assertFalse(state.hasBuiltFirstPc)
   }
 

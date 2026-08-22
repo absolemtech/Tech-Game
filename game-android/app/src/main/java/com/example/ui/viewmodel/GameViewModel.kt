@@ -185,19 +185,50 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _mentorAdvice = MutableStateFlow("¡Hola ensamblador! Soy tu mentor Abso, el lobo tecnológico. ¿Listo para forjar tu primera PC virtual?")
     val mentorAdvice: StateFlow<String> = _mentorAdvice.asStateFlow()
 
+    // Aviso no bloqueante de integridad de guardado (P4.2.2). null = nada que
+    // avisar. Solo se llena para RecoveredFromBackup/ResetAfterCorruption —
+    // Fresh y Loaded son silenciosos, no son un problema para el jugador.
+    private val _saveIntegrityNotice = MutableStateFlow<String?>(null)
+    val saveIntegrityNotice: StateFlow<String?> = _saveIntegrityNotice.asStateFlow()
+
+    fun dismissSaveIntegrityNotice() {
+        _saveIntegrityNotice.value = null
+    }
+
     init {
-        // Load initial state and run check-in date calculations
-        val loaded = stateManager.loadState()
+        // Load initial state (con fallback a backup si el primario está corrupto)
+        // y correr el cálculo de racha diaria.
+        val loadResult = stateManager.loadPlayerState()
+        val loaded = loadResult.state
         _playerState.value = loaded
-        
+        _saveIntegrityNotice.value = when (loadResult) {
+            is PlayerStateLoadResult.RecoveredFromBackup ->
+                "🐺 Tu guardado principal estaba dañado — recuperamos tu progreso desde la última copia válida."
+            is PlayerStateLoadResult.ResetAfterCorruption ->
+                "⚠️ No pudimos recuperar tu guardado (principal y copia de seguridad dañados) — arrancamos con progreso limpio."
+            else -> null
+        }
+
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val todayStr = sdf.format(Date())
-        _playerState.value = stateManager.updateStreak(loaded, todayStr)
+        _playerState.value = when (loadResult) {
+            // Justo después de restaurar el backup como primario (o de resetear
+            // tras corrupción total), este primer init NO debe disparar otro
+            // save: stateManager.updateStreak() promovería ese primario recién
+            // escrito a backup, rotando/pisando la copia que el jugador podría
+            // necesitar todavía. `computeStreakState` aplica la MISMA regla de
+            // calendario (P4.2.3) pero en memoria, sin persistir — el cambio
+            // queda arrastrado al próximo save real que dispare cualquier
+            // acción de juego normal.
+            is PlayerStateLoadResult.RecoveredFromBackup, is PlayerStateLoadResult.ResetAfterCorruption ->
+                stateManager.computeStreakState(loaded, todayStr)
+            else -> stateManager.updateStreak(loaded, todayStr)
+        }
     }
 
     // === Progress Reset ===
     fun resetProgress() {
-        val reseted = stateManager.resetProgress()
+        val reseted = stateManager.resetProgress(_playerState.value)
         _playerState.value = reseted
         _mentorAdvice.value = "Regresamos al taller desde cero. ¡Volvamos a construir el imperio tech, técnico!"
     }

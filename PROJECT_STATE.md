@@ -1,6 +1,6 @@
 # Project State — Tech Game / Aprende Computación
 
-*Updated: 2026-08-22 — P4.1 (chest/lesson economy rebalance) implemented and validated*
+*Updated: 2026-08-22 — P4.2 (stabilization: save protection, calendar streak, build/toolchain debt, documentation) implemented and validated — see "P4.2 Gate" below*
 
 ## Current Baseline
 
@@ -15,11 +15,14 @@
 - Schema: `PlayerState.schemaVersion = 4` — **unchanged in P4** (no new persisted fields;
   `WorkshopDeliveryOutcome`/`SellDuplicatesOutcome` are transient sealed results, not
   persisted state)
-- Automated tests: **171 unit tests passing** (0 failures, 0 errors). No physical device
-  attached during the P4.1 pass — `connectedDebugAndroidTest` was skipped (last known-good
-  run: 1/1 on Sony G3223, see P4 Gate below, unaffected by this economy-only change).
-- Build status: debug APK builds clean (lint 0 errors). Release build NOT re-verified in
-  P4.1 (no signing/version change requested) — see "P4 Gate" for the last release validation.
+- Automated tests: **208 unit tests passing** (0 failures, 0 errors, 11 suites — see
+  "P4.2 Gate" below). No physical device attached since P4.1 —
+  `connectedDebugAndroidTest` was skipped in P4.1/P4.2 (last known-good run: 1/1 on
+  Sony G3223, see "P4 Gate" below).
+- Build status: debug APK builds clean (lint 0 errors, `IconDipSize` resolved), verified
+  both via the portable Gradle install and the real wrapper `--offline`. Release build
+  NOT re-verified since P4 (no signing/version change requested in P4.1/P4.2) — see
+  "P4 Gate" for the last release validation.
 
 ## Current Product
 
@@ -82,6 +85,58 @@ Implemented systems:
   `CHEST_PRICE=500`/gold×0.50 the pace required nearly finishing all content to open a
   handful of chests, starving the Workshop/Contracts of components. No new systems, no
   new content, no structural progression change — economy constants only.
+- **P4.2 (2026-08-22) — stabilization, 5 sub-phases, all IMPLEMENTED:**
+  - **P4.2.1 — Git baseline audit**: fixed `LICENSE` placeholder, baseline doc count,
+    pruned CCGS-template files from tracking (`docs/engine-reference`, `docs/examples`,
+    empty registries, template `CLAUDE.md`s) — see
+    `production/baseline-p4.1-audited.md` for the full before/after.
+  - **P4.2.2 — Save protection**: `player_state_backup` SharedPreferences key,
+    transactional `commit()`-based writes (never `apply()`), typed
+    `PlayerStateLoadResult` (`Fresh`/`Loaded`/`RecoveredFromBackup`/`ResetAfterCorruption`)
+    with automatic backup fallback on primary corruption, write-failure returns the
+    previous state instead of a stale "success". `loadState()` kept for compatibility.
+  - **P4.2.3 — Calendar-day streak fix**: `computeStreakState` compares `lastPlayDate`/
+    `todayStr` as pure calendar days (Hinnant days-from-civil, no `Date`/`Calendar`/DST),
+    fixing a real bug where boot-after-recovery blindly incremented streak instead of
+    applying the gap/reset rule.
+  - **P4.2.4 — Build/toolchain debt**: removed the Foojay resolver plugin (broke offline
+    builds), added a real Gradle Wrapper pinned to 9.6.1, renamed the Gradle project to
+    `AprendeComputacion`, removed dead version-catalog aliases (Firebase/Room/Retrofit/
+    OkHttp/Camera/Location/Secrets), fixed the 6 real Compose deprecation warnings, and
+    found + repaired the actual root cause of the `IconDipSize` lint warning: all 10
+    launcher `.webp` files were corrupted by an accidental UTF-8/Latin-1 double-encoding
+    pass (reversed deterministically, verified byte-exact against the RIFF/WebP spec).
+  - **P4.2.5 — Documentation**: removed the AI Studio/Gemini boilerplate from
+    `game-android/README.md` (was still the un-edited template — wrong build/signing
+    instructions), fixed the stale ×0.50 economy reference in `RELEASE.md`'s manual
+    checklist, marked the `generate_curriculum*.js`/`update_*.js` scripts as historical/
+    non-authoritative (real curriculum lives hand-edited in `GameState.kt`), made the
+    documentation hierarchy explicit in the root `README.md`.
+  - Unaffected by any of the above: `PlayerState.schemaVersion` (still 4),
+    `currentStreak`/`lastPlayDate` field names, R8, `allowBackup=false`, `applicationId`,
+    `namespace`, `targetSdk`, economy constants, `MainDashboard`/`GameViewModel`/
+    `GameStateManager` were NOT split.
+## P4.2 Gate — final consolidated validation (2026-08-22), before tag `p4.2-stabilized`
+
+Ran with `JAVA_HOME`/`ANDROID_HOME` explicit (JDK 21 required — Java 17 makes
+Robolectric + SDK 36 fail before tests run). No physical device attached this pass.
+
+| Step | Result |
+|---|---|
+| `testDebugUnitTest` | **208/208 passing**, 0 failures, 0 errors (11 suites) |
+| `lintDebug` | **0 errors**, `IconDipSize` fully resolved (0 mentions in report) |
+| `assembleDebug` | OK |
+| `./gradlew.bat ... --offline` (real wrapper, pinned 9.6.1) | OK, same results |
+
+- Debug APK: `game-android/app/build/outputs/apk/debug/app-debug.apk`
+  SHA-256: `a489894b5c3a45f0cbc23e6cddfa83ed73493f90df482bdca24c4c9927682f4e`
+- Invariants re-confirmed unchanged: `versionCode=6`, `versionName="1.7"`,
+  `applicationId=com.enzog.aprendecomputacion`, `namespace=com.example`, `targetSdk=36`,
+  `PlayerState.schemaVersion=4`, R8 (`isMinifyEnabled=true` on release) untouched,
+  `android:allowBackup="false"` untouched.
+- Confirmed nothing forbidden is tracked: no keystores, no `.apk`/`.aab`, no `build/`,
+  no `.gradle/`, no `local.properties`, no `tools/` (SDK/JDK) — checked via
+  `git ls-files` + `git add -A --dry-run`.
 
 ## P4 Gate — validation run (2026-08-04), NOT the final RC
 

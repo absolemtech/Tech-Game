@@ -1,13 +1,13 @@
 # Roadmap — Aprende Computación
 
-*Actualizado: 2026-08-22 (P4.1 — rebalance de cofres/lección implementado y validado). Corto y priorizado sobre el estado real.*
+*Actualizado: 2026-08-22 (P4.2 — estabilización: persistencia protegida, racha por calendario, deuda de build/toolchain, documentación — implementado y validado, tag `p4.2-stabilized`). Corto y priorizado sobre el estado real.*
 
 ## Estado
 
 MVP integrado y estable. Loop completo: aprender → obtener hardware → practicar → armar
 → validar → **entregar encargos de Abso (consume piezas reales, P4) → mejorar récords o
 repetir → vender duplicados**. Ajustes/Hitos/Diagnóstico ampliado (P2). Cofres y módulos
-gatean rareza por nivel (Etapa D). **171 tests automatizados verdes** (0 fallos).
+gatean rareza por nivel (Etapa D). **208 tests automatizados verdes** (0 fallos).
 Persistencia legacy verificada (incluye migración `build_boot_complete` y schema
 v2→v3→v4, sin cambios de schema en P4/P4.1). **P1 cerrada** (recorrido físico aprobado).
 **P2 cerrada por validación manual del usuario.** **P3 cerrada a nivel código/tests** —
@@ -17,7 +17,12 @@ keystore temporal de validación. **P4.1 (2026-08-22) rebalanceó `CHEST_PRICE` 
 oro de lección (×0.50→×0.65)** tras detectar en playtest que el ritmo anterior bloqueaba
 el Taller/Encargos por falta de componentes — validado con tests+lint+assembleDebug, sin
 device conectado esta vuelta. **P4 secciones 6 (RC real) y 7 (Play Store) siguen sin
-empezar** — ver bloqueos reales abajo.
+empezar** — ver bloqueos reales abajo. **P4.2 (2026-08-22) — 5 sub-fases de
+estabilización implementadas**: baseline Git auditado (P4.2.1), guardado con backup +
+`commit()` (P4.2.2), racha diaria por día calendario (P4.2.3), deuda de build/toolchain
+(Foojay fuera, wrapper 9.6.1, catálogo limpio, Compose sin warnings, `IconDipSize`
+resuelto de raíz) (P4.2.4), documentación real sin contradicciones (P4.2.5). Gate final
+consolidado corrido (208 tests, lint 0, wrapper offline OK) + tag `p4.2-stabilized`.
 
 ## Etapa D — Gating de rareza en cofres (2026-07-29) — HECHO
 - ✅ Cofres y premio de módulo gateados por nivel (sorteo ponderado, `unlockLevel`

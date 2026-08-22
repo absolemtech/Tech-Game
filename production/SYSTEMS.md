@@ -1,18 +1,29 @@
-# SYSTEMS — Aprende Computación (estado real tras Fase A+B+C+D+P1+P2+P3+P4 secciones 1-5)
+# SYSTEMS — Aprende Computación (estado real tras Fase A+B+C+D+P1+P2+P3+P4+P4.2)
 
 Referencia de arquitectura de los sistemas del juego. Refleja el comportamiento
 **real** del código (versionName "1.7" en disco — el RC v1.8 aún no se cortó), no
-intenciones. Actualizado 2026-08-04.
+intenciones. Actualizado 2026-08-22 (P4.2).
 
 ## Persistencia
 - **Motor:** Moshi + `KotlinJsonAdapterFactory` (reflexión) sobre SharedPreferences
-  (`pc_builder_game_prefs` / clave `player_state`). Fuente: `GameStateManager`.
+  (`pc_builder_game_prefs` / clave `player_state`, + `player_state_backup` desde P4.2.2).
+  Fuente: `GameStateManager`.
 - **Compatibilidad:** los campos nuevos usan defaults de Kotlin; un save de v1.1
   (sin `lessonStars`, `claimedMilestones`, `claimedModuleRewards`, `lastDailyBonusDate`)
   carga sin crash y preserva oro/xp/stock/racha. Verificado por
-  `legacy_save_without_new_fields_loads_with_safe_defaults`. Un JSON corrupto cae a
-  `PlayerState()` por defecto (test `corrupt_save_falls_back_to_fresh_state`).
-- **Nunca resetear:** todos los grants son `state.copy(...)` + `saveState` atómico.
+  `legacy_save_without_new_fields_loads_with_safe_defaults`.
+- **Protección de partidas (P4.2.2):** un `player_state` corrupto ya NO cae directo a
+  `PlayerState()` limpio — primero intenta `player_state_backup` (última copia válida
+  conocida). `GameStateManager.loadPlayerState()` devuelve un `PlayerStateLoadResult`
+  tipado (`Fresh`/`Loaded`/`RecoveredFromBackup`/`ResetAfterCorruption`); `loadState()`
+  sigue existiendo y delega ahí por compatibilidad. Cada guardado promueve el primario
+  válido ANTERIOR a backup antes de pisarlo (nunca promueve JSON inválido), y escribe
+  primario+backup en un único `Editor.commit()` (nunca `apply()`) — si el commit falla,
+  el mutador devuelve el estado anterior, no el candidato. Ver
+  `PersistenceIntegrityTest.kt`.
+- **Nunca resetear:** todos los grants son `state.copy(...)` + escritura segura
+  (`GameStateManager.persist`/`persistOrNull`, internamente el guardado con backup de
+  arriba).
 - **Migración v1.4→v1.5:** saves con el id ficticio `"build_boot_complete"` dentro de
   `completedLessonIds` (hack viejo para marcar la primera PC encendida, que contaminaba
   hitos de `LESSONS_COMPLETED`) migran en `loadState` a `PlayerState.hasBuiltFirstPc = true`
@@ -33,6 +44,16 @@ intenciones. Actualizado 2026-08-04.
 - **`schemaVersion` sigue en 4 tras P4** — ninguna sección de P4 agregó campos persistidos.
   `WorkshopDeliveryOutcome`/`SellDuplicatesOutcome` (sealed) son resultados de operación
   transitorios, nunca se serializan.
+
+## Racha diaria (P4.2.3)
+- `GameStateManager.computeStreakState` compara `lastPlayDate`/`todayStr` como fechas
+  CALENDARIO `yyyy-MM-dd` (algoritmo de Hinnant days-from-civil, aritmética entera pura
+  — nunca `Date`/`Calendar`, inmune a timezone/DST). Reglas: mismo día → sin cambios;
+  día calendario siguiente exacto → racha +1; cualquier otro caso (reloj atrasado o gap
+  > 1 día, `lastPlayDate` vacío/inválido) → racha reinicia a 1. `updateStreak` aplica y
+  persiste el resultado; `computeStreakState` es pura (sin persistir) — la usa también
+  `GameViewModel.init` en el camino de recuperación/reset de backup (P4.2.2) para no
+  rotar el backup recién restaurado en esa misma secuencia de arranque. Ver `StreakTest.kt`.
 
 ## Economía y tienda de cofres
 - **Fuente de verdad del precio:** `RewardRules.CHEST_PRICE = 300` (P4.1; fue 50 pre-P4,

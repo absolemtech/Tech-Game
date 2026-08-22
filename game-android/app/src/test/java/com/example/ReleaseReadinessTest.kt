@@ -67,4 +67,37 @@ class ReleaseReadinessTest {
       assertFalse("Dependency/plugin should not be active: $it", activeText.contains(it))
     }
   }
+
+  @Test
+  fun dead_version_catalog_aliases_stay_removed() {
+    // P4.2.4: Firebase/Room/Retrofit/OkHttp/Camera/Location/Secrets ya no
+    // tienen NADA que las use (ni siquiera comentado) -- si alguien las
+    // reintroduce en el catálogo sin usarlas, este test avisa.
+    val catalog = File(projectRoot(), "gradle/libs.versions.toml").readText()
+    listOf(
+      "firebaseBom", "firebase-bom", "firebase-ai",
+      "roomRuntime", "roomKtx", "roomCompiler", "androidx-room-",
+      "retrofit =", "converterMoshi", "converter-moshi",
+      "okhttp =", "loggingInterceptor", "logging-interceptor",
+      "cameraCamera2", "cameraLifecycle", "cameraView", "cameraCore", "androidx-camera-",
+      "playServicesLocation", "play-services-location",
+      "secretsGradlePlugin", "secrets ="
+    ).forEach {
+      assertFalse("Dead catalog alias should stay removed: $it", catalog.contains(it))
+    }
+  }
+
+  @Test
+  fun foojay_resolver_plugin_is_not_present() {
+    // P4.2.4: rompía builds offline (intenta resolver/descargar un JDK toolchain
+    // por red). El proyecto no declara ningún jvmToolchain{}, así que no hace falta.
+    val settings = File(projectRoot(), "settings.gradle.kts").readText()
+    assertFalse(settings.contains("foojay"))
+  }
+
+  @Test
+  fun gradle_wrapper_is_pinned_to_9_6_1() {
+    val props = File(projectRoot(), "gradle/wrapper/gradle-wrapper.properties").readText()
+    assertTrue(props.contains("gradle-9.6.1-bin.zip"))
+  }
 }

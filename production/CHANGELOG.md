@@ -1,5 +1,73 @@
 # Changelog — Aprende Computación
 
+## P4.2 (2026-08-22) — Estabilización: persistencia, racha, deuda de build, documentación
+
+Cinco sub-fases de estabilización, sin release ni cambio de versión (código sigue en
+v1.7). Objetivo: cerrar deuda técnica localizada antes de considerar un RC real.
+
+### P4.2.1 — Auditoría de baseline Git
+Primer commit del repo corregido tras revisión: `LICENSE` con titular real (era un
+placeholder sin completar), conteo de suites corregido en el doc de baseline, y alcance
+de versionado depurado — se sacaron del tracking `docs/engine-reference/**`,
+`docs/examples/**`, registros vacíos (`docs/registry`, `design/registry`) y los
+`CLAUDE.md` de directorio que eran plantillas del framework CCGS nunca adaptadas al
+proyecto real (sin datos, `requirements: []`/`last_updated: ""`). Detalle completo en
+`production/baseline-p4.1-audited.md`.
+
+### P4.2.2 — Protección de partidas
+Nueva clave `player_state_backup`: cada guardado promueve el primario válido anterior a
+backup antes de pisarlo, usando `SharedPreferences.Editor.commit()` (nunca `apply()`) en
+una única transacción para primario+backup. Resultado tipado `PlayerStateLoadResult`
+(`Fresh`/`Loaded`/`RecoveredFromBackup`/`ResetAfterCorruption`) — si el primario está
+corrupto, recupera del backup y lo restaura como nuevo primario sin rotar el backup en
+esa misma secuencia; si ambos están corruptos, reinicia limpio. Si un `commit()` falla,
+los mutadores devuelven el estado ANTERIOR, nunca un candidato que no llegó a disco.
+`loadState()` se mantiene por compatibilidad, delega al nuevo mecanismo.
+
+### P4.2.3 — Racha diaria por día calendario
+`updateStreak` comparaba fechas de forma incompleta (bug real: un backup viejo de años
+atrás sumaba +1 a la racha en vez de reiniciarla). Reescrito con comparación de días
+calendario puros (`yyyy-MM-dd`, algoritmo de Hinnant days-from-civil — sin
+`Date`/`Calendar`/timezone/DST). Reglas: mismo día → sin cambios; día siguiente exacto →
++1; cualquier otro caso (atrás o gap > 1 día) → reinicia a 1. `GameViewModel.init` usa la
+misma regla pura (sin persistir) en el camino de recuperación/reset de P4.2.2.
+
+### P4.2.4 — Build y deuda de toolchain
+- Plugin Foojay eliminado (`settings.gradle.kts`) — intentaba resolver JDK por red,
+  rompía builds offline; el proyecto no usa `jvmToolchain{}`, no hacía falta.
+- Gradle Wrapper agregado y pinneado a 9.6.1 (no existía ningún `gradlew`/`gradle/wrapper/`
+  antes de esta fase).
+- Proyecto Gradle renombrado: `"My Application"` → `"AprendeComputacion"`.
+- Version catalog: eliminados los aliases muertos de Firebase, Room, Retrofit, OkHttp,
+  Camera, Location y Secrets (verificado antes: cero referencias reales, ni siquiera
+  comentadas, salvo 3 líneas comentadas huérfanas que también se limpiaron).
+- Corregidos los 6 usos reales de Compose deprecado (`Icons.Filled.ArrowBack`×4,
+  `Icons.Filled.AlignHorizontalLeft`, `Divider`) → `Icons.AutoMirrored.Filled.*` /
+  `HorizontalDivider`. Compilación sin warnings.
+- **`IconDipSize` — causa raíz real, no cosmética**: los 10 `.webp` de los launcher icons
+  (`mipmap-{m,h,x,xx,xxx}hdpi/ic_launcher{,_round}.webp`) estaban corruptos por una
+  re-codificación UTF-8/Latin-1 accidental en algún punto de su historia (cada byte ≥0x80
+  quedó expandido a 2 bytes). Revertido de forma determinística y verificado byte a byte
+  (tamaño RIFF, suma exacta de chunks). Dimensiones resultantes: 48/72/96/144/192px por
+  densidad — el patrón correcto. Lint: 0 menciones de `IconDipSize`.
+
+### P4.2.5 — Documentación
+- `game-android/README.md` reescrito: era el README sin editar del template de AI
+  Studio/Gemini (instrucciones de firma debug incorrectas, `.env`/`GEMINI_API_KEY`
+  irrelevantes). Ahora documenta identidad real, wrapper 9.6.1, JDK 21 explícito.
+- `RELEASE.md`: corregida una referencia stale a "gold×50%" en el checklist manual —
+  el valor real desde P4.1 es ×65%.
+- `README.md` raíz: jerarquía documental explícita (qué doc es autoritativo sobre qué),
+  descripción de `docs/`/`design/` actualizada al alcance real post-P4.2.1.
+- Scripts `generate_curriculum*.js`/`update_*.js` (9 archivos) marcados como históricos/
+  no autoritativos con un aviso en cada uno — el currículum real vive editado a mano en
+  `GameState.kt`.
+
+### Sin cambios
+`PlayerState.schemaVersion` (4), `currentStreak`/`lastPlayDate` (nombres intactos), R8,
+`allowBackup=false`, `applicationId`, `namespace`, `targetSdk`, economía, y
+`MainDashboard`/`GameViewModel`/`GameStateManager` sin dividir en ningún sub-fase.
+
 ## P4.1 (2026-08-22) — Rebalance de cofres y claridad de recompensas (NO release — código en v1.7)
 
 Pruebas manuales tras P4 detectaron un desequilibrio: a `CHEST_PRICE=500` y oro de

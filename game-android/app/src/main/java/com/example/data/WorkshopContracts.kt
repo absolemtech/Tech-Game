@@ -48,7 +48,7 @@ data class WorkshopEvaluation(
     val compatibility: CompatibilityResult
 )
 
-enum class WorkshopRejectionReason { CONTRACT_NOT_FOUND, CONTRACT_LOCKED, REQUIREMENTS_NOT_MET, INVENTORY_MISMATCH }
+enum class WorkshopRejectionReason { CONTRACT_NOT_FOUND, CONTRACT_LOCKED, REQUIREMENTS_NOT_MET, INVENTORY_MISMATCH, PERSISTENCE_FAILED }
 
 /**
  * Resultado sellado de `GameStateManager.deliverWorkshopContract` (P4). Reemplaza
