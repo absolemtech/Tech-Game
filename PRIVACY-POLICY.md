@@ -1,6 +1,6 @@
 # Privacy Policy — Aprende Computación
 
-*Last updated: [FILL IN DATE BEFORE PUBLISHING]*
+*Last updated: 2026-12-13*
 
 Aprende Computación ("the App") is an educational Android game about PC hardware,
 developed and maintained by Enzo Gabriel Ruiz (see `LICENSE`).
@@ -62,5 +62,4 @@ endorsed by, sponsored by, or approved by the respective trademark holders.
 
 For questions about this policy or the App: info@absolemtech.com
 
-Publication status: this policy has not yet been assigned a public URL. The publication
-URL remains pending.
+Publication status: this policy is published at [https://absolemtech.github.io/Tech-Game/privacy-policy.html](https://absolemtech.github.io/Tech-Game/privacy-policy.html).
