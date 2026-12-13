@@ -29,8 +29,8 @@ local app storage (`SharedPreferences`). This data:
 - never leaves your device;
 - is deleted automatically if you uninstall the App or clear its storage from Android
   Settings;
-- is not backed up to any cloud service by the App itself (Android's own device backup
-  is disabled for this App — see `SECURITY.md`).
+- is explicitly excluded from Android cloud backup and device-transfer rules; and
+- is also protected by `android:allowBackup="false"` (see `SECURITY.md`).
 
 ## Permissions
 
@@ -40,10 +40,9 @@ access to any personal data and never triggers a system permission prompt.
 
 ## Children's privacy
 
-The App is educational and safe for a general audience, including children. Because the
-App collects no personal data of any kind, from any user, this applies equally to
-children — there is nothing to collect, so there is nothing to be concerned about under
-regulations such as COPPA or GDPR-K.
+The App does not request personal information and does not provide user accounts. If a
+future version changes that behavior, the applicable child-privacy requirements and
+this policy will be reviewed before that version is published.
 
 ## Changes to this policy
 
@@ -61,5 +60,7 @@ endorsed by, sponsored by, or approved by the respective trademark holders.
 
 ## Contact
 
-For questions about this policy or the App: [FILL IN: support email or contact URL
-before publishing — see `RELEASE.md` / Play Console listing requirements].
+For questions about this policy or the App: info@absolemtech.com
+
+Publication status: this policy has not yet been assigned a public URL. The publication
+URL remains pending.
